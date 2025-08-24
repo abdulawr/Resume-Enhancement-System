@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Resume - Resume Enhancer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .upload-zone {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+        .loading-spinner {
+            display: none;
+        }
+        .progress-container {
+            display: none;
+        }
+        .file-info {
+            display: none;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+        .preview-container {
+            display: none;
+            margin-top: 30px;
+        }
+        .section-card {
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="/">
+            <i class="fas fa-file-alt me-2"></i>Resume Enhancer
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="/">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active" href="/upload">Upload Resume</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">
+                        <i class="fas fa-upload me-2"></i>Upload & Enhance Your Resume
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <!-- Configuration Status Alert -->
+                    <div th:if="${!isConfigured and !testMode}" class="alert alert-warning mb-4">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Configuration Required:</strong>
+                        DeepSeek API is not configured.
+                        <a href="/config" class="alert-link">Check configuration</a> or set
+                        <code>DEEPSEEK_API_KEY</code> environment variable.
+                    </div>
+
+                    <div th:if="${testMode}" class="alert alert-info mb-4">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Test Mode Active:</strong>
+                        Using mock data for demonstration. Set your DeepSeek API key to use real AI enhancement.
+                    </div>
+
+                    <form id="resumeForm" enctype="multipart/form-data">
+                        <!-- File Upload Section -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Step 1: Upload Your Resume</label>
+                            <div class="upload-zone" id="uploadZone">
+                                <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">Drag and drop your resume here</h5>
+                                <p class="text-muted">or</p>
+                                <button type="button" class="btn btn-primary" onclick="document.getElementById('resumeFile').click()">
+                                    Choose File
+                                </button>
+                                <input type="file" id="resumeFile" name="resume" accept=".pdf,.doc,.docx,.txt" style="display: none;">
+                                <p class="text-muted mt-2 mb-0">
+                                    <small>Supported formats: PDF, DOC, DOCX, TXT (Max: 10MB)</small>
+                                </p>
+                            </div>
+                            <div class="file-info" id="fileInfo">
+                                <i class="fas fa-file me-2"></i>
+                                <span id="fileName"></span>
+                                <span class="text-muted">(<span id="fileSize"></span>)</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger float-end" onclick="removeFile()">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Job Description Section -->
+                        <div class="mb-4">
+                            <label for="jobDescription" class="form-label fw-bold">Step 2: Job Description</label>
+                            <textarea class="form-control" id="jobDescription" name="jobDescription" rows="8"
+                                      placeholder="Paste the job description for the position you're applying to. This helps our AI tailor your resume to match the job requirements..."></textarea>
+                            <div class="form-text">
+                                Tip: Include the complete job description with requirements, skills, and responsibilities for best results.
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="progress-container" id="progressContainer">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Enhancing your resume...</span>
+                                <span id="progressText">0%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                     role="progressbar" style="width: 0%" id="progressBar"></div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg" id="enhanceBtn">
+                                <i class="fas fa-magic me-2"></i>Enhance Resume
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Loading Spinner -->
+                    <div class="text-center loading-spinner" id="loadingSpinner">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Processing your resume with AI...</p>
+                    </div>
+
+                    <!-- Error Alert -->
+                    <div class="alert alert-danger" id="errorAlert" style="display: none;">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <span id="errorMessage"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Container -->
+            <div class="preview-container" id="previewContainer">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">Enhanced Resume Preview</h4>
+                        <div>
+                            <button type="button" class="btn btn-success" id="downloadBtn">
+                                <i class="fas fa-download me-2"></i>Download PDF
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="editResume()">
+                                <i class="fas fa-edit me-2"></i>Edit
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="resumePreview">
+                            <!-- Enhanced resume content will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="bg-dark text-white py-4 mt-5">
+    <div class="container text-center">
+        <p>&copy; 2025 Resume Enhancer. Powered by DeepSeek AI.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let enhancedResumeData = null;
+
+    // File upload handling
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('resumeFile');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileName = document.getElementById('fileName');
+    const fileSize = document.getElementById('fileSize');
+
+    // Drag and drop events
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFileSelect(files[0]);
+        }
+    });
+
+    uploadZone.addEventListener('click', () => {
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFileSelect(e.target.files[0]);
+        }
+    });
+
+    function handleFileSelect(file) {
+        fileName.textContent = file.name;
+        fileSize.textContent = formatFileSize(file.size);
+        fileInfo.style.display = 'block';
+        uploadZone.style.display = 'none';
+    }
+
+    function removeFile() {
+        fileInput.value = '';
+        fileInfo.style.display = 'none';
+        uploadZone.style.display = 'flex';
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    // Form submission
+    document.getElementById('resumeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const formData = new FormData();
+        const file = fileInput.files[0];
+        const jobDescription = document.getElementById('jobDescription').value.trim();
+
+        if (!file) {
+            showError('Please upload a resume file.');
+            return;
+        }
+
+        if (!jobDescription) {
+            showError('Please enter a job description.');
+            return;
+        }
+
+        formData.append('resume', file);
+        formData.append('jobDescription', jobDescription);
+
+        try {
+            showLoading(true);
+            hideError();
+
+            const response = await fetch('/api/resume/enhance', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                enhancedResumeData = result.data;
+                displayPreview(result.data);
+            } else {
+                showError(result.message);
+            }
+        } catch (error) {
+            showError('An error occurred while processing your resume. Please try again.');
+        } finally {
+            showLoading(false);
+        }
+    });
+
+    function showLoading(show) {
+        const form = document.getElementById('resumeForm');
+        const spinner = document.getElementById('loadingSpinner');
+        const progressContainer = document.getElementById('progressContainer');
+
+        if (show) {
+            form.style.display = 'none';
+            spinner.style.display = 'block';
+            progressContainer.style.display = 'block';
+            simulateProgress();
+        } else {
+            form.style.display = 'block';
+            spinner.style.display = 'none';
+            progressContainer.style.display = 'none';
+        }
+    }
+
+    function simulateProgress() {
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        let progress = 0;
+
+        const interval = setInterval(() => {
+            progress += Math.random() * 15;
+            if (progress > 90) progress = 90;
+
+            progressBar.style.width = progress + '%';
+            progressText.textContent = Math.round(progress) + '%';
+
+            if (progress >= 90) {
+                clearInterval(interval);
+            }
+        }, 500);
+    }
+
+    function showError(message) {
+        const errorAlert = document.getElementById('errorAlert');
+        const errorMessage = document.getElementById('errorMessage');
+        errorMessage.textContent = message;
+        errorAlert.style.display = 'block';
+    }
+
+    function hideError() {
+        document.getElementById('errorAlert').style.display = 'none';
+    }
+
+    function displayPreview(data) {
+        const previewContainer = document.getElementById('previewContainer');
+        const resumePreview = document.getElementById('resumePreview');
+
+        let html = '';
+
+        // Personal Info
+        if (data.personalInfo) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Personal Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <p class="card-text">${data.personalInfo}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Summary
+        if (data.summary) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Professional Summary</h5>
+                            </div>
+                            <div class="card-body">
+                                <p class="card-text">${data.summary}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Skills
+        if (data.skills && data.skills.length > 0) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Technical Skills</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-flex flex-wrap">
+                                    ${data.skills.map(skill => `<span class="badge bg-primary me-2 mb-2">${skill}</span>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Experience
+        if (data.experience && data.experience.length > 0) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Professional Experience</h5>
+                            </div>
+                            <div class="card-body">
+                                ${data.experience.map(exp => `
+                                    <div class="mb-4">
+                                        <h6 class="fw-bold">${exp.position} | ${exp.company}</h6>
+                                        <p class="text-muted small">${exp.duration}</p>
+                                        <ul>
+                                            ${exp.responsibilities.map(resp => `<li>${resp}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Education
+        if (data.education && data.education.length > 0) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Education</h5>
+                            </div>
+                            <div class="card-body">
+                                ${data.education.map(edu => `
+                                    <div class="mb-2">
+                                        <strong>${edu.degree}</strong> | ${edu.institution} | ${edu.year}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Achievements
+        if (data.achievements && data.achievements.length > 0) {
+            html += `
+                    <div class="section-card">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Key Achievements</h5>
+                            </div>
+                            <div class="card-body">
+                                <ul>
+                                    ${data.achievements.map(achievement => `<li>${achievement}</li>`).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        resumePreview.innerHTML = html;
+        previewContainer.style.display = 'block';
+
+        // Scroll to preview
+        previewContainer.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Download PDF
+    document.getElementById('downloadBtn').addEventListener('click', async () => {
+        if (!enhancedResumeData) {
+            showError('No resume data available for download.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/resume/generate-pdf', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(enhancedResumeData)
+            });
+
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'enhanced_resume.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+            } else {
+                showError('Error generating PDF. Please try again.');
+            }
+        } catch (error) {
+            showError('Error downloading PDF. Please try again.');
+        }
+    });
+
+    function editResume() {
+        document.getElementById('previewContainer').style.display = 'none';
+        document.getElementById('resumeForm').scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+</body>
+</html>

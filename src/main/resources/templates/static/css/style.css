@@ -1,0 +1,74 @@
+.hero-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 100px 0;
+}
+
+.feature-card {
+    transition: transform 0.3s;
+    border: none;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    height: 100%;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+}
+
+.upload-zone {
+    border: 2px dashed #ccc;
+    border-radius: 10px;
+    padding: 40px;
+    text-align: center;
+    transition: all 0.3s;
+    cursor: pointer;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.upload-zone:hover,
+.upload-zone.dragover {
+    border-color: #007bff;
+    background-color: #f8f9fa;
+}
+
+.step-number {
+    background: #667eea;
+    color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin: 0 auto 20px;
+}
+
+.loading-spinner {
+    display: none;
+}
+
+.progress-container {
+    display: none;
+}
+
+.file-info {
+    display: none;
+    background-color: #e9ecef;
+    border-radius: 5px;
+    padding: 10px;
+    margin-top: 10px;
+}
+
+.preview-container {
+    display: none;
+    margin-top: 30px;
+}
+
+.section-card {
+    margin-bottom: 20px;
+}
